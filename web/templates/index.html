@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Order Packs Calculator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="bg-white font-sans text-black">
+    <main class="mx-auto max-w-4xl px-2 py-4 sm:px-4">
+        <h1 class="mb-10 text-4xl font-bold tracking-tight text-black sm:text-6xl">
+            Order Packs Calculator
+        </h1>
+
+        <section class="mb-10">
+            <div class="mb-0 border border-slate-300 bg-slate-100 px-4 py-3">
+                <h2 class="text-2xl font-bold text-black">Pack Sizes</h2>
+            </div>
+            <div class="border border-t-0 border-slate-300 bg-white">
+                <form id="pack-sizes-form">
+                    <div id="pack-size-rows"></div>
+                    <div class="px-4 py-3">
+                        <button type="button" id="add-pack-size" class="mr-3 text-sm font-medium text-slate-700 underline decoration-slate-400 underline-offset-2 hover:text-black">
+                            Add another pack size
+                        </button>
+                        <button type="submit" class="mt-3 inline-flex h-14 items-center justify-center bg-green-500 px-6 text-xl font-medium text-white hover:bg-green-600 sm:mt-0">
+                            Submit pack sizes change
+                        </button>
+                    </div>
+                </form>
+            </div>
+            <div id="pack-sizes-message" class="mt-3 hidden border px-4 py-3 text-sm" aria-live="polite"></div>
+        </section>
+
+        <section class="mb-8">
+            <h2 class="mb-6 text-3xl font-bold text-black sm:text-4xl">Calculate packs for order</h2>
+            <form id="calculate-form" class="flex flex-col gap-4 sm:flex-row sm:items-center">
+                <label for="amount-input" class="text-2xl text-black">Items:</label>
+                <input id="amount-input" name="amount" type="number" min="1" step="1" placeholder="263" required class="h-14 w-full max-w-xs border border-slate-400 px-4 text-2xl text-black outline-none focus:border-slate-600">
+                <button type="submit" class="inline-flex h-14 items-center justify-center bg-green-500 px-8 text-2xl font-medium text-white hover:bg-green-600">
+                    Calculate
+                </button>
+            </form>
+            <div id="calculate-message" class="mt-4 hidden border px-4 py-3 text-sm" aria-live="polite"></div>
+        </section>
+
+        <section class="max-w-2xl">
+            <div id="result-summary" class="mb-4 hidden text-base text-slate-700"></div>
+            <table class="w-full border-collapse border border-slate-300 bg-white">
+                <thead>
+                    <tr class="bg-slate-100">
+                        <th class="border border-slate-300 px-4 py-3 text-left text-2xl font-bold">Pack</th>
+                        <th class="border border-slate-300 px-4 py-3 text-left text-2xl font-bold">Quantity</th>
+                    </tr>
+                </thead>
+                <tbody id="result-table-body">
+                    <tr id="result-empty-row">
+                        <td colspan="2" class="border border-slate-300 px-4 py-6 text-lg text-slate-500">
+                            Submit a calculation to see the result.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+    </main>
+
+    <script>
+        const packSizesForm = document.getElementById("pack-sizes-form");
+        const packSizeRows = document.getElementById("pack-size-rows");
+        const addPackSizeButton = document.getElementById("add-pack-size");
+        const packSizesMessage = document.getElementById("pack-sizes-message");
+        const calculateForm = document.getElementById("calculate-form");
+        const amountInput = document.getElementById("amount-input");
+        const calculateMessage = document.getElementById("calculate-message");
+        const resultSummary = document.getElementById("result-summary");
+        const resultTableBody = document.getElementById("result-table-body");
+        const resultEmptyRow = document.getElementById("result-empty-row");
+
+        const baseMessageClasses = "mt-3 border px-4 py-3 text-sm";
+
+        function parsePackSizes(value) {
+            return value
+                .split(",")
+                .map((part) => Number.parseInt(part.trim(), 10))
+                .filter((value) => !Number.isNaN(value));
+        }
+
+        function getPackSizes() {
+            return Array.from(document.querySelectorAll("[data-pack-size-input]"))
+                .map((input) => Number.parseInt(input.value.trim(), 10))
+                .filter((value) => !Number.isNaN(value));
+        }
+
+        function renderPackSizeInputs(packSizes) {
+            packSizeRows.innerHTML = "";
+
+            packSizes.forEach((size, index) => {
+                const row = document.createElement("div");
+                row.className = "border-t border-slate-300 px-4 py-3 first:border-t-0";
+                row.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <input
+                            data-pack-size-input
+                            type="number"
+                            min="1"
+                            step="1"
+                            value="${size}"
+                            class="h-12 w-24 border-4 border-black px-2 text-xl text-black outline-none"
+                            aria-label="Pack size ${index + 1}"
+                        >
+                        <button
+                            type="button"
+                            data-remove-pack-size
+                            class="text-sm text-slate-600 underline underline-offset-2 hover:text-black"
+                        >
+                            Remove
+                        </button>
+                    </div>
+                `;
+                packSizeRows.appendChild(row);
+            });
+        }
+
+        function setMessage(element, message, isError = false) {
+            element.textContent = message;
+            element.className = isError
+                ? `${baseMessageClasses} border-red-300 bg-red-50 text-red-700`
+                : `${baseMessageClasses} border-green-300 bg-green-50 text-green-700`;
+        }
+
+        function clearMessage(element) {
+            element.textContent = "";
+            element.className = `${baseMessageClasses} hidden`;
+        }
+
+        function renderResult(payload) {
+            const { result } = payload;
+            resultSummary.textContent = `Requested ${result.requested_items.toLocaleString()} items, shipping ${result.total_items.toLocaleString()} items across ${result.total_packs.toLocaleString()} pack(s).`;
+            resultSummary.classList.remove("hidden");
+
+            resultTableBody.innerHTML = "";
+            result.breakdown.forEach((item) => {
+                const row = document.createElement("tr");
+                row.innerHTML = `
+                    <td class="border border-slate-300 px-4 py-3">
+                        <input value="${item.size}" readonly class="h-12 w-24 border-4 border-black bg-white px-2 text-xl text-black">
+                    </td>
+                    <td class="border border-slate-300 px-4 py-3">
+                        <input value="${item.quantity.toLocaleString()}" readonly class="h-12 w-24 border-4 border-black bg-white px-2 text-xl text-black">
+                    </td>
+                `;
+                resultTableBody.appendChild(row);
+            });
+        }
+
+        packSizesForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            clearMessage(packSizesMessage);
+
+            const response = await fetch("/api/pack-sizes", {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ pack_sizes: getPackSizes() })
+            });
+
+            const payload = await response.json();
+            if (!response.ok) {
+                setMessage(packSizesMessage, payload.error || "Failed to update pack sizes.", true);
+                return;
+            }
+
+            renderPackSizeInputs(payload.pack_sizes);
+            setMessage(packSizesMessage, "Pack sizes updated.");
+        });
+
+        calculateForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            clearMessage(calculateMessage);
+
+            const response = await fetch("/api/calculate", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ amount: Number.parseInt(amountInput.value, 10) })
+            });
+
+            const payload = await response.json();
+            if (!response.ok) {
+                setMessage(calculateMessage, payload.error || "Calculation failed.", true);
+                return;
+            }
+
+            renderResult(payload);
+            setMessage(calculateMessage, "Calculation completed.");
+        });
+
+        addPackSizeButton.addEventListener("click", () => {
+            const packSizes = getPackSizes();
+            packSizes.push("");
+            renderPackSizeInputs(packSizes);
+        });
+
+        packSizeRows.addEventListener("click", (event) => {
+            const target = event.target;
+            if (!(target instanceof HTMLElement) || !target.hasAttribute("data-remove-pack-size")) {
+                return;
+            }
+
+            const inputs = Array.from(document.querySelectorAll("[data-pack-size-input]"));
+            if (inputs.length <= 1) {
+                setMessage(packSizesMessage, "At least one pack size is required.", true);
+                return;
+            }
+
+            const row = target.closest("div.border-t");
+            if (!row) {
+                return;
+            }
+
+            row.remove();
+            clearMessage(packSizesMessage);
+        });
+
+        renderPackSizeInputs(parsePackSizes("{{.PackSizesCSV}}"));
+    </script>
+</body>
+</html>
