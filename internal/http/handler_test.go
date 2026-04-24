@@ -5,11 +5,40 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/aleksandarbrajkovic/order-pack-calculator/internal/config"
 	apphttp "github.com/aleksandarbrajkovic/order-pack-calculator/internal/http"
 )
+
+func TestIndexServesEmbeddedFrontend(t *testing.T) {
+	t.Parallel()
+
+	handler := newTestHandler(t, []int{250, 500, 1000, 2000, 5000})
+
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	recorder := httptest.NewRecorder()
+
+	handler.ServeHTTP(recorder, request)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("expected status 200, got %d", recorder.Code)
+	}
+
+	body := recorder.Body.String()
+	expectedFragments := []string{
+		`<div id="root"></div>`,
+		`/static/app/assets/app.css`,
+		`/static/app/assets/app.js`,
+	}
+
+	for _, fragment := range expectedFragments {
+		if !strings.Contains(body, fragment) {
+			t.Fatalf("expected index response to contain %q", fragment)
+		}
+	}
+}
 
 func TestPackSizesCanBeUpdatedAndReadBack(t *testing.T) {
 	t.Parallel()

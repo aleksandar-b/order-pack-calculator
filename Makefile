@@ -1,14 +1,20 @@
 APP_NAME=order-pack-calculator
 
-.PHONY: run test build docker-build docker-run
+.PHONY: frontend-install frontend-build run test build docker-build docker-run
 
-run:
+frontend-install:
+	npm --prefix frontend install
+
+frontend-build:
+	npm --prefix frontend run build
+
+run: frontend-build
 	go run ./cmd/server
 
 test:
 	go test ./...
 
-build:
+build: frontend-build
 	go build -o bin/$(APP_NAME) ./cmd/server
 
 docker-build:

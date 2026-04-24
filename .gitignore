@@ -1,2 +1,3 @@
 bin/
 coverage.out
+frontend/node_modules/

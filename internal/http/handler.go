@@ -7,8 +7,6 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
-	"strconv"
-	"strings"
 
 	"github.com/aleksandarbrajkovic/order-pack-calculator/internal/config"
 	"github.com/aleksandarbrajkovic/order-pack-calculator/internal/packcalc"
@@ -20,10 +18,6 @@ type Server struct {
 	calculator *packcalc.Calculator
 	templates  *template.Template
 	static     http.Handler
-}
-
-type indexViewData struct {
-	PackSizesCSV string
 }
 
 type packSizesResponse struct {
@@ -87,11 +81,7 @@ func (s *Server) handleIndex(responseWriter http.ResponseWriter, request *http.R
 		return
 	}
 
-	data := indexViewData{
-		PackSizesCSV: joinPackSizes(s.store.Get()),
-	}
-
-	if err := s.templates.ExecuteTemplate(responseWriter, "index.html", data); err != nil {
+	if err := s.templates.ExecuteTemplate(responseWriter, "index.html", nil); err != nil {
 		http.Error(responseWriter, "failed to render page", http.StatusInternalServerError)
 	}
 }
@@ -182,12 +172,4 @@ func writeJSON(responseWriter http.ResponseWriter, statusCode int, payload any) 
 	if err := json.NewEncoder(responseWriter).Encode(payload); err != nil {
 		http.Error(responseWriter, err.Error(), http.StatusInternalServerError)
 	}
-}
-
-func joinPackSizes(packSizes []int) string {
-	parts := make([]string, 0, len(packSizes))
-	for _, size := range packSizes {
-		parts = append(parts, strconv.Itoa(size))
-	}
-	return strings.Join(parts, ", ")
 }

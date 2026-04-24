@@ -13,7 +13,7 @@ The application keeps pack sizes configurable at runtime, includes unit tests fo
 - Runtime pack-size updates through the API and browser UI
 - Dynamic-programming calculator that avoids greedy algorithm mistakes
 - JSON API for calculation and configuration
-- Embedded web UI for manual testing
+- Embedded React web UI styled with Tailwind CSS and shadcn/ui components
 - Unit tests covering normal cases, validation, and the `23, 31, 53 -> 500000` regression case
 - Multi-stage Docker build
 
@@ -22,6 +22,7 @@ The application keeps pack sizes configurable at runtime, includes unit tests fo
 ```text
 .
 ├── cmd/server
+├── frontend
 ├── internal/config
 ├── internal/http
 ├── internal/packcalc
@@ -33,6 +34,7 @@ The application keeps pack sizes configurable at runtime, includes unit tests fo
 ## Requirements
 
 - Go `1.25.5`
+- Node.js `20+` (only needed when rebuilding the frontend)
 - Docker (optional, for containerized runs)
 
 ## Configuration
@@ -77,6 +79,24 @@ go test ./...
 
 ```bash
 make test
+```
+
+## Frontend
+
+The browser UI lives in `frontend` and uses React, Tailwind CSS, and shadcn/ui
+component patterns. Built assets are embedded into the Go binary from
+`web/static/app`.
+
+Install frontend dependencies:
+
+```bash
+make frontend-install
+```
+
+Rebuild the embedded frontend assets:
+
+```bash
+make frontend-build
 ```
 
 ## Build a Binary
